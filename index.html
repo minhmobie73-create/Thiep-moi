@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hộp Thư Bí Mật</title>
+    <style>
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            background-color: #ffe5ec;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            overflow: hidden;
+        }
+
+        /* --- TRÁI TIM BAY --- */
+        .hearts-container {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 1;
+        }
+        .heart {
+            position: absolute; background: #ff4d6d; width: 10px; height: 10px;
+            transform: rotate(45deg); animation: fly linear forwards;
+        }
+        .heart::before, .heart::after {
+            content: ""; position: absolute; width: 100%; height: 100%;
+            background: inherit; border-radius: 50%;
+        }
+        .heart::before { left: -50%; }
+        .heart::after { top: -50%; }
+        @keyframes fly {
+            0% { transform: translateY(0) rotate(45deg); opacity: 0; }
+            10% { opacity: 0.8; }
+            100% { transform: translateY(-110vh) rotate(45deg); opacity: 0; }
+        }
+
+        /* --- PHONG BÌ --- */
+        .envelope-wrapper {
+            position: relative;
+            width: 280px;
+            height: 180px;
+            background-color: #ffb3c1;
+            cursor: pointer;
+            z-index: 2;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+            border-radius: 0 0 10px 10px;
+            transition: transform 0.3s;
+        }
+        .envelope-wrapper::before {
+            content: ""; position: absolute; top: 0; left: 0;
+            border-top: 120px solid #ff85a1;
+            border-left: 140px solid transparent;
+            border-right: 140px solid transparent;
+            transform-origin: top;
+            transition: transform 0.5s ease-in-out;
+            z-index: 3;
+        }
+        .envelope-wrapper.open::before { transform: rotateX(180deg); }
+        .envelope-wrapper::after {
+            content: "Bấm để nhập mã 💌";
+            position: absolute; top: 75%; left: 50%;
+            transform: translateX(-50%);
+            color: white; font-weight: bold; z-index: 2; width: 100%; text-align: center;
+        }
+
+        /* --- LỚP PHỦ --- */
+        .overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            display: none; justify-content: center; align-items: center;
+            background: rgba(0, 0, 0, 0.95);
+            backdrop-filter: blur(10px);
+            z-index: 10;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        /* --- BOX MẬT MÃ --- */
+        #passcodeBox {
+            background: white; padding: 30px; border-radius: 20px;
+            text-align: center; width: 100%; max-width: 320px;
+        }
+        .shake { animation: shake 0.4s ease-in-out; border: 2px solid red !important; }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            50% { transform: translateX(10px); }
+            75% { transform: translateX(-10px); }
+        }
+
+        input {
+            padding: 12px; width: 80%; margin: 15px 0;
+            border: 2px solid #ffb3c1; border-radius: 10px;
+            font-size: 20px; text-align: center; outline: none;
+        }
+
+        /* --- VIDEO (TỐI ƯU CHO VIDEO DỌC) --- */
+        #videoContainer {
+            display: none; 
+            width: 100%; 
+            max-width: 420px; /* Độ rộng tối đa cho video dọc */
+            position: relative; 
+            text-align: center;
+        }
+        video {
+            width: 100%;
+            max-height: 82vh; /* Video không cao quá 82% màn hình */
+            height: auto;
+            object-fit: contain; 
+            border: 4px solid white;
+            border-radius: 15px;
+            box-shadow: 0 0 30px rgba(255,255,255,0.2);
+        }
+        .close-btn {
+            position: absolute; 
+            top: -55px; 
+            right: 50%;
+            transform: translateX(50%); /* Căn giữa nút đóng phía trên video */
+            color: white; 
+            font-size: 45px; 
+            cursor: pointer;
+            text-shadow: 0 0 10px rgba(0,0,0,0.5);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="hearts-container" id="heartsContainer"></div>
+    <div class="envelope-wrapper" id="envelope"></div>
+
+    <div class="overlay" id="overlay">
+        <div id="passcodeBox">
+            <h3 style="color: #ff4d6d; margin-top: 0;">Mã bí mật 🔒</h3>
+            <input type="text" id="passcodeInput" placeholder="Nhập mã...">
+            <br>
+            <button onclick="checkPasscode()" style="padding:10px 25px; background:#ff4d6d; color:white; border:none; border-radius:10px; cursor:pointer; font-weight:bold;">Xác nhận</button>
+            <p id="errorMsg" style="color: red; display: none; margin-top: 10px; font-size: 14px;">Mã sai rồi, thử lại nhé!</p>
+            <button onclick="resetAll()" style="background:none; border:none; color:#999; margin-top:15px; cursor:pointer;">Quay lại</button>
+        </div>
+
+        <div id="videoContainer">
+            <span class="close-btn" onclick="resetAll()">&times;</span>
+            <video id="mainVideo" controls playsinline></video>
+        </div>
+    </div>
+
+    <script>
+        const secretData = {
+            "mamyeu": "video mam.mp4",
+            "bulove": "video bu.mp4",
+            "vemhihi": "video vem.mp4",
+            "duchayeucuachuot": "video duchamoi.mp4",
+            "anhga": "video anhga.mp4",
+            "chibim": "video chibim.mp4",
+            "banech": "video thuhuong.mp4",
+            "chixiu": "video chixiu.mp4",
+            "chuot": "video chuot.mp4"
+        };
+
+        const envelope = document.getElementById('envelope');
+        const overlay = document.getElementById('overlay');
+        const mainVideo = document.getElementById('mainVideo');
+        const passcodeInput = document.getElementById('passcodeInput');
+
+        let heartInterval = setInterval(createHeart, 300);
+
+        function createHeart() {
+            const heart = document.createElement('div');
+            heart.className = 'heart';
+            heart.style.left = Math.random() * 100 + 'vw';
+            heart.style.bottom = '-20px';
+            const size = Math.random() * 12 + 10;
+            heart.style.width = size + 'px'; heart.style.height = size + 'px';
+            heart.style.animationDuration = (Math.random() * 3 + 2) + 's';
+            document.getElementById('heartsContainer').appendChild(heart);
+            setTimeout(() => heart.remove(), 5000);
+        }
+
+        envelope.addEventListener('click', () => {
+            envelope.classList.add('open');
+            setTimeout(() => {
+                overlay.style.display = 'flex';
+                clearInterval(heartInterval);
+            }, 600);
+        });
+
+        function checkPasscode() {
+            const input = passcodeInput.value.trim();
+            const box = document.getElementById('passcodeBox');
+            const error = document.getElementById('errorMsg');
+
+            if (secretData[input]) {
+                box.style.display = 'none';
+                document.getElementById('videoContainer').style.display = 'block';
+                mainVideo.src = secretData[input];
+                mainVideo.play();
+            } else {
+                passcodeInput.classList.add('shake');
+                error.style.display = 'block';
+                setTimeout(() => {
+                    passcodeInput.classList.remove('shake');
+                }, 400);
+                passcodeInput.value = "";
+            }
+        }
+
+        function resetAll() {
+            mainVideo.pause();
+            mainVideo.src = "";
+            overlay.style.display = 'none';
+            document.getElementById('passcodeBox').style.display = 'block';
+            document.getElementById('videoContainer').style.display = 'none';
+            envelope.classList.remove('open');
+            passcodeInput.value = "";
+            document.getElementById('errorMsg').style.display = 'none';
+            heartInterval = setInterval(createHeart, 300);
+        }
+    </script>
+</body>
+</html>
